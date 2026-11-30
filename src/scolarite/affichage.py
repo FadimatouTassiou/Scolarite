@@ -2,17 +2,9 @@
 
 from datetime import date
 
-from scolarite.calculs import (
-    calculer_moyenne_generale,
-    classer,
-    determiner_decision,
-    determiner_mention,
-    regrouper_par_filiere,
-    trouver_doublons,
-    trouver_notes_manquantes,
-)
-from scolarite.donnees import COEFFICIENTS, Fiches, Inscription, Notes
-from scolarite.registre import chercher_etudiant
+from scolarite.calculs import determiner_decision
+from scolarite.modeles import Etudiant
+from scolarite.registre import Registre
 
 UNIVERSITE = "Université Islamique du Niger"
 ANNEE = "2026-2027"
@@ -28,66 +20,55 @@ def afficher_entete() -> None:
     print("=" * LARGEUR)
 
 
-def afficher_releve(matricule: str, etudiants: Fiches, notes: Notes) -> None:
-    """Affiche le relevé de notes de l'étudiant portant ce matricule."""
-    fiche = chercher_etudiant(etudiants, matricule)
-    notes_etudiant = notes.get(matricule, {})
+def afficher_releve(etudiant: Etudiant) -> None:
+    """Affiche le relevé de notes d'un étudiant."""
     print()
-    print(f"Étudiant : {fiche['nom']}")
-    print(f"Matricule : {matricule}")
-    print(f"Filière : {fiche['filiere']}")
+    print(f"Étudiant : {etudiant.nom}")
+    print(f"Matricule : {etudiant.matricule}")
+    print(f"Filière : {etudiant.filiere}")
     print("-" * LARGEUR)
     print(f"{'Module':<30}{'Coef.':>6}{'Note':>8}  Décision")
-    for module, coefficient in COEFFICIENTS.items():
-        if module in notes_etudiant:
-            note = notes_etudiant[module]
-            decision = determiner_decision(note)
-            print(f"{module:<30}{coefficient:>6}{note:>8.2f}  {decision}")
-        else:
-            print(f"{module:<30}{coefficient:>6}{'-':>8}  Non noté")
+    for inscription in etudiant.inscriptions:
+        module = inscription.module
+        note = "-" if inscription.note is None else f"{inscription.note:.2f}"
+        print(
+            f"{module.nom:<30}{module.coefficient:>6}{note:>8}  "
+            f"{inscription.decision}"
+        )
     print("-" * LARGEUR)
-    if notes_etudiant:
-        moyenne = calculer_moyenne_generale(notes_etudiant)
-        mention = determiner_mention(moyenne)
-        decision_jury = determiner_decision(moyenne)
-        print(f"{'Moyenne générale':<36}{moyenne:>8.2f}  {mention}")
-        print(f"{'Décision du jury':<36}{decision_jury:>8}")
+    moyenne = etudiant.moyenne_generale
+    if moyenne is not None:
+        print(f"{'Moyenne générale':<36}{moyenne:>8.2f}  {etudiant.mention}")
 
 
-def afficher_classement(etudiants: Fiches, notes: Notes) -> None:
+def afficher_classement(registre: Registre) -> None:
     """Affiche le classement général des étudiants notés."""
     print()
     print(f"{'Rang':<6}{'Nom':<24}{'Moyenne':>8}  {'Mention':<12}Décision")
     print("-" * LARGEUR)
-    for rang, (matricule, moyenne) in enumerate(classer(notes), start=1):
-        nom = etudiants[matricule]["nom"]
-        mention = determiner_mention(moyenne)
-        decision = determiner_decision(moyenne)
-        print(f"{rang:<6}{nom:<24}{moyenne:>8.2f}  {mention:<12}{decision}")
+    for rang, etudiant in enumerate(registre.classement(), start=1):
+        moyenne = etudiant.moyenne_generale
+        if moyenne is not None:
+            decision = determiner_decision(moyenne)
+            print(
+                f"{rang:<6}{etudiant.nom:<24}{moyenne:>8.2f}  "
+                f"{etudiant.mention:<12}{decision}"
+            )
 
 
-def afficher_filieres(etudiants: Fiches) -> None:
-    """Affiche les étudiants regroupés par filière."""
+def afficher_filieres(registre: Registre) -> None:
+    """Affiche les étudiants de chaque filière."""
     print()
-    for filiere, noms in regrouper_par_filiere(etudiants).items():
-        print(f"{filiere} ({len(noms)})")
-        for nom in noms:
-            print(f"  {nom}")
+    for filiere, etudiants in registre.par_filiere().items():
+        print(f"{filiere} ({len(etudiants)})")
+        for etudiant in etudiants:
+            print(f"  {etudiant}")
 
 
-def afficher_controle(
-    etudiants: Fiches, inscriptions: list[Inscription], notes: Notes
-) -> None:
-    """Affiche le contrôle des inscriptions."""
+def afficher_controle(registre: Registre) -> None:
+    """Signale les inscriptions pour lesquelles aucune note n'est enregistrée."""
     print()
-    doublons = trouver_doublons(inscriptions)
-    print(f"Doublons d'inscription ({len(doublons)}) :")
-    for matricule, module in sorted(doublons):
-        nom = etudiants[matricule]["nom"]
-        print(f"  {nom} ({matricule}) - {module}")
-
-    manquantes = trouver_notes_manquantes(inscriptions, notes)
-    print(f"Notes manquantes ({len(manquantes)}) :")
-    for matricule, module in sorted(manquantes):
-        nom = etudiants[matricule]["nom"]
-        print(f"  {nom} ({matricule}) - {module}")
+    print(f"Étudiants : {len(registre)} - modules : {len(registre.modules)}")
+    print("Inscriptions sans note :")
+    for etudiant, inscription in registre.inscriptions_sans_note():
+        print(f"  {etudiant.nom} - {inscription.module.nom}")

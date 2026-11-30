@@ -9,8 +9,20 @@ class MatriculeInconnuError(ScolariteError):
     """Aucun étudiant ne porte le matricule demandé."""
 
 
+class MatriculeExistantError(ScolariteError):
+    """Un étudiant porte déjà ce matricule."""
+
+
 class ModuleInconnuError(ScolariteError):
-    """Le module demandé ne figure pas dans la liste des modules."""
+    """Le module demandé n'existe pas."""
+
+
+class InscriptionInconnueError(ScolariteError):
+    """L'étudiant n'est pas inscrit à ce module."""
+
+
+class InscriptionExistanteError(ScolariteError):
+    """L'étudiant est déjà inscrit à ce module."""
 
 
 class NoteInvalideError(ScolariteError):

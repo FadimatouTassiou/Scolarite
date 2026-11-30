@@ -5,10 +5,9 @@ import json
 from datetime import date
 from pathlib import Path
 
-from scolarite.calculs import calculer_moyenne_generale, determiner_mention
-from scolarite.donnees import Fiches, Inscription, Notes
 from scolarite.erreurs import ScolariteError
-from scolarite.registre import chercher_etudiant, enregistrer_note
+from scolarite.modeles import Etudiant, Module
+from scolarite.registre import Registre
 
 SEPARATEUR = ";"
 
@@ -21,79 +20,70 @@ def lire_note(texte: str) -> float:
         raise ValueError(f"« {texte} » n'est pas un nombre") from erreur
 
 
-def charger_etudiants(chemin: Path) -> Fiches:
-    """Lit les fiches des étudiants dans un fichier CSV (matricule, nom, filière)."""
-    etudiants: Fiches = {}
-    with chemin.open(encoding="utf-8", newline="") as fichier:
-        for ligne in csv.DictReader(fichier, delimiter=SEPARATEUR):
-            etudiants[ligne["matricule"]] = {
-                "nom": ligne["nom"],
-                "filiere": ligne["filiere"],
-            }
-    return etudiants
-
-
-def charger_inscriptions(chemin: Path) -> list[Inscription]:
-    """Lit les inscriptions dans un fichier CSV (matricule, module)."""
-    with chemin.open(encoding="utf-8", newline="") as fichier:
-        return [
-            (ligne["matricule"], ligne["module"])
-            for ligne in csv.DictReader(fichier, delimiter=SEPARATEUR)
-        ]
-
-
-def charger_notes(chemin: Path, etudiants: Fiches) -> tuple[Notes, list[str]]:
-    """Lit les notes dans un fichier CSV (matricule, module, note).
-
-    Renvoie les notes valides et la liste des anomalies rencontrées.
-    """
-    notes: Notes = {}
-    anomalies: list[str] = []
+def lire_lignes(chemin: Path) -> list[tuple[int, dict[str, str]]]:
+    """Renvoie les lignes d'un fichier CSV avec leur numéro."""
     with chemin.open(encoding="utf-8", newline="") as fichier:
         lecteur = csv.DictReader(fichier, delimiter=SEPARATEUR)
-        for ligne in lecteur:
-            try:
-                if None in ligne.values():
-                    raise ValueError("ligne incomplète")
-                matricule = ligne["matricule"]
-                module = ligne["module"]
-                note = lire_note(ligne["note"])
-                enregistrer_note(etudiants, notes, matricule, module, note)
-            except (ValueError, ScolariteError) as erreur:
-                anomalies.append(f"{chemin.name}, ligne {lecteur.line_num} : {erreur}")
-    return notes, anomalies
+        return [(lecteur.line_num, ligne) for ligne in lecteur]
 
 
-def enregistrer_notes(chemin: Path, notes: Notes) -> None:
-    """Écrit le dictionnaire complet des notes dans un fichier CSV."""
+def charger_registre(dossier: Path) -> tuple[Registre, list[str]]:
+    """Construit le registre à partir des quatre fichiers CSV du dossier."""
+    registre = Registre()
+    anomalies: list[str] = []
+    for _, ligne in lire_lignes(dossier / "modules.csv"):
+        registre.ajouter_module(Module(ligne["nom"], int(ligne["coefficient"])))
+    for _, ligne in lire_lignes(dossier / "etudiants.csv"):
+        etudiant = Etudiant(ligne["matricule"], ligne["nom"], ligne["filiere"])
+        registre.ajouter_etudiant(etudiant)
+    for numero, ligne in lire_lignes(dossier / "inscriptions.csv"):
+        try:
+            registre.inscrire(ligne["matricule"], ligne["module"])
+        except ScolariteError as erreur:
+            anomalies.append(f"inscriptions.csv, ligne {numero} : {erreur}")
+    for numero, ligne in lire_lignes(dossier / "notes.csv"):
+        try:
+            if None in ligne.values():
+                raise ValueError("ligne incomplète")
+            note = lire_note(ligne["note"])
+            registre.enregistrer_note(ligne["matricule"], ligne["module"], note)
+        except (ValueError, ScolariteError) as erreur:
+            anomalies.append(f"notes.csv, ligne {numero} : {erreur}")
+    return registre, anomalies
+
+
+def enregistrer_notes(chemin: Path, registre: Registre) -> None:
+    """Écrit toutes les notes du registre dans un fichier CSV."""
     with chemin.open("w", encoding="utf-8", newline="") as fichier:
         redacteur = csv.writer(fichier, delimiter=SEPARATEUR)
         redacteur.writerow(["matricule", "module", "note"])
-        for matricule, notes_etudiant in notes.items():
-            for module, note in notes_etudiant.items():
-                redacteur.writerow([matricule, module, note])
+        for etudiant in registre.etudiants:
+            for inscription in etudiant.inscriptions:
+                if inscription.note is not None:
+                    redacteur.writerow(
+                        [etudiant.matricule, inscription.module.nom, inscription.note]
+                    )
 
 
-def exporter_releve(
-    dossier: Path, matricule: str, etudiants: Fiches, notes: Notes
-) -> Path:
+def exporter_releve(dossier: Path, etudiant: Etudiant) -> Path:
     """Exporte le relevé de notes d'un étudiant au format JSON."""
-    fiche = chercher_etudiant(etudiants, matricule)
-    notes_etudiant = notes.get(matricule, {})
-    moyenne = calculer_moyenne_generale(notes_etudiant) if notes_etudiant else None
+    notes_etudiant = {
+        i.module.nom: i.note for i in etudiant.inscriptions if i.note is not None
+    }
+    moyenne = etudiant.moyenne_generale
 
     donnees: dict[str, object] = {
-        "matricule": matricule,
-        "nom": fiche["nom"],
-        "filiere": fiche["filiere"],
+        "matricule": etudiant.matricule,
+        "nom": etudiant.nom,
+        "filiere": etudiant.filiere,
         "notes": notes_etudiant,
         "edite_le": f"{date.today():%Y-%m-%d}",
         "moyenne_generale": round(moyenne, 2) if moyenne is not None else None,
-        "mention": determiner_mention(moyenne) if moyenne is not None else "Inconnu",
+        "mention": etudiant.mention or "Inconnu",
     }
 
     dossier.mkdir(parents=True, exist_ok=True)
-    chemin = dossier / f"releve_{matricule}.json"
+    chemin = dossier / f"releve_{etudiant.matricule}.json"
     chemin.write_text(
         json.dumps(donnees, ensure_ascii=False, indent=2), encoding="utf-8"
     )

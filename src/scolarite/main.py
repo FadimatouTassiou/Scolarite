@@ -1,4 +1,4 @@
-"""Point d'entrée de l'application de scolarité : le menu principal (étape 9)."""
+"""Point d'entrée de l'application de scolarité : le menu principal."""
 
 import sys
 from pathlib import Path
@@ -10,50 +10,39 @@ from scolarite.affichage import (
     afficher_filieres,
     afficher_releve,
 )
-from scolarite.donnees import Fiches, Notes
 from scolarite.erreurs import ScolariteError
-from scolarite.fichiers import (
-    charger_etudiants,
-    charger_inscriptions,
-    charger_notes,
-    enregistrer_notes,
-    exporter_releve,
-)
-from scolarite.registre import chercher_etudiant, enregistrer_note
+from scolarite.fichiers import charger_registre, enregistrer_notes, exporter_releve
+from scolarite.registre import Registre
 from scolarite.saisie import saisir_reel
 
 DOSSIER_DONNEES = Path("donnees")
 DOSSIER_SORTIES = Path("sorties")
-FICHIER_ETUDIANTS = DOSSIER_DONNEES / "etudiants.csv"
-FICHIER_INSCRIPTIONS = DOSSIER_DONNEES / "inscriptions.csv"
 FICHIER_NOTES = DOSSIER_DONNEES / "notes.csv"
 
 
-def saisir_et_enregistrer_note(etudiants: Fiches, notes: Notes) -> None:
-    """Demande les informations, enregistre la note en mémoire et dans le CSV."""
-    matricule = input("Matricule : ").strip().upper()
-    fiche = chercher_etudiant(etudiants, matricule)
-    module = input("Module : ").strip()
+def saisir_et_enregistrer_note(registre: Registre) -> None:
+    """Demande un matricule, un module et une note, puis enregistre la note."""
+    etudiant = registre.chercher_etudiant(input("Matricule : ").strip().upper())
+    nom_module = input("Module : ").strip()
     note = saisir_reel("Note : ")
-    enregistrer_note(etudiants, notes, matricule, module, note)
-    enregistrer_notes(FICHIER_NOTES, notes)
-    print(f"Note enregistrée : {note:.2f} en {module} pour {fiche['nom']}.")
+    registre.enregistrer_note(etudiant.matricule, nom_module, note)
+    enregistrer_notes(FICHIER_NOTES, registre)
+    print(f"Note enregistrée : {note:.2f} en {nom_module} pour {etudiant.nom}.")
 
 
 def main() -> None:
-    """Charge les données CSV, affiche le menu et gère les choix de l'utilisateur."""
+    """Charge les données, affiche le menu et exécute les choix de l'utilisateur."""
     try:
-        etudiants = charger_etudiants(FICHIER_ETUDIANTS)
-        inscriptions = charger_inscriptions(FICHIER_INSCRIPTIONS)
-        notes, anomalies = charger_notes(FICHIER_NOTES, etudiants)
+        registre, anomalies = charger_registre(DOSSIER_DONNEES)
     except FileNotFoundError as erreur:
         print(f"Fichier de données introuvable : {erreur.filename}")
+        print("Lancez l'application depuis le dossier du projet.")
         sys.exit(1)
 
     afficher_entete()
-    print(f"{len(etudiants)} étudiants et {len(inscriptions)} inscriptions chargés.")
+    print(f"{len(registre)} étudiants et {len(registre.modules)} modules chargés.")
     if anomalies:
-        print(f"{len(anomalies)} ligne(s) ignorée(s) dans le fichier des notes :")
+        print(f"{len(anomalies)} ligne(s) ignorée(s) :")
         for anomalie in anomalies:
             print(f"  {anomalie}")
 
@@ -72,20 +61,19 @@ def main() -> None:
             match choix:
                 case "1":
                     matricule = input("Matricule : ").strip().upper()
-                    afficher_releve(matricule, etudiants, notes)
+                    afficher_releve(registre.chercher_etudiant(matricule))
                 case "2":
-                    afficher_classement(etudiants, notes)
+                    afficher_classement(registre)
                 case "3":
-                    afficher_filieres(etudiants)
+                    afficher_filieres(registre)
                 case "4":
-                    afficher_controle(etudiants, inscriptions, notes)
+                    afficher_controle(registre)
                 case "5":
-                    saisir_et_enregistrer_note(etudiants, notes)
+                    saisir_et_enregistrer_note(registre)
                 case "6":
                     matricule = input("Matricule : ").strip().upper()
-                    chemin = exporter_releve(
-                        DOSSIER_SORTIES, matricule, etudiants, notes
-                    )
+                    etudiant = registre.chercher_etudiant(matricule)
+                    chemin = exporter_releve(DOSSIER_SORTIES, etudiant)
                     print(f"Relevé écrit dans {chemin}")
                 case "0":
                     print("Fin du programme. Jazakoumoullahou Khayran !")
@@ -94,6 +82,10 @@ def main() -> None:
                     print("Choix invalide : tapez un chiffre de 0 à 6.")
         except ScolariteError as erreur:
             print(f"Opération refusée : {erreur}")
+        except KeyboardInterrupt:
+            print()
+            print("Programme interrompu au clavier.")
+            break
 
 
 if __name__ == "__main__":
