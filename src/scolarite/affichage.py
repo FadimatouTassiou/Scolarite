@@ -12,6 +12,7 @@ from scolarite.calculs import (
     trouver_notes_manquantes,
 )
 from scolarite.donnees import COEFFICIENTS, Fiches, Inscription, Notes
+from scolarite.registre import chercher_etudiant
 
 UNIVERSITE = "Université Islamique du Niger"
 ANNEE = "2026-2027"
@@ -19,7 +20,7 @@ LARGEUR = 62
 
 
 def afficher_entete() -> None:
-    """Affiche le bandeau d'accueil de l'application avec la date du jour."""
+    """Affiche le bandeau d'accueil de l'application."""
     print("=" * LARGEUR)
     print("Gestion des inscriptions et des résultats")
     print(UNIVERSITE)
@@ -29,7 +30,7 @@ def afficher_entete() -> None:
 
 def afficher_releve(matricule: str, etudiants: Fiches, notes: Notes) -> None:
     """Affiche le relevé de notes de l'étudiant portant ce matricule."""
-    fiche = etudiants[matricule]
+    fiche = chercher_etudiant(etudiants, matricule)
     notes_etudiant = notes.get(matricule, {})
     print()
     print(f"Étudiant : {fiche['nom']}")
@@ -77,7 +78,7 @@ def afficher_filieres(etudiants: Fiches) -> None:
 def afficher_controle(
     etudiants: Fiches, inscriptions: list[Inscription], notes: Notes
 ) -> None:
-    """Affiche le contrôle des inscriptions (doublons et notes manquantes)."""
+    """Affiche le contrôle des inscriptions."""
     print()
     doublons = trouver_doublons(inscriptions)
     print(f"Doublons d'inscription ({len(doublons)}) :")
