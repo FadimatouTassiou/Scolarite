@@ -6,8 +6,9 @@ from datetime import date
 from pathlib import Path
 
 from scolarite.erreurs import ScolariteError
-from scolarite.modeles import Etudiant, Module
+from scolarite.modeles import Bourse, Etudiant, EtudiantBoursier, Module
 from scolarite.registre import Registre
+from scolarite.stockage import Stockage
 
 SEPARATEUR = ";"
 
@@ -21,48 +22,70 @@ def lire_note(texte: str) -> float:
 
 
 def lire_lignes(chemin: Path) -> list[tuple[int, dict[str, str]]]:
-    """Renvoie les lignes d'un fichier CSV avec leur numéro."""
+    """Renvoie les lignes d'un fichier CSV, chacune avec son numéro dans le fichier."""
     with chemin.open(encoding="utf-8", newline="") as fichier:
         lecteur = csv.DictReader(fichier, delimiter=SEPARATEUR)
         return [(lecteur.line_num, ligne) for ligne in lecteur]
 
 
-def charger_registre(dossier: Path) -> tuple[Registre, list[str]]:
-    """Construit le registre à partir des quatre fichiers CSV du dossier."""
-    registre = Registre()
-    anomalies: list[str] = []
-    for _, ligne in lire_lignes(dossier / "modules.csv"):
-        registre.ajouter_module(Module(ligne["nom"], int(ligne["coefficient"])))
-    for _, ligne in lire_lignes(dossier / "etudiants.csv"):
-        etudiant = Etudiant(ligne["matricule"], ligne["nom"], ligne["filiere"])
-        registre.ajouter_etudiant(etudiant)
-    for numero, ligne in lire_lignes(dossier / "inscriptions.csv"):
-        try:
-            registre.inscrire(ligne["matricule"], ligne["module"])
-        except ScolariteError as erreur:
-            anomalies.append(f"inscriptions.csv, ligne {numero} : {erreur}")
-    for numero, ligne in lire_lignes(dossier / "notes.csv"):
-        try:
-            if None in ligne.values():
-                raise ValueError("ligne incomplète")
-            note = lire_note(ligne["note"])
-            registre.enregistrer_note(ligne["matricule"], ligne["module"], note)
-        except (ValueError, ScolariteError) as erreur:
-            anomalies.append(f"notes.csv, ligne {numero} : {erreur}")
-    return registre, anomalies
+def creer_etudiant(ligne: dict[str, str]) -> Etudiant:
+    """Crée un étudiant, boursier ou non, à partir d'une ligne du fichier."""
+    if ligne["organisme"]:
+        bourse = Bourse(ligne["organisme"], int(ligne["taux"]))
+        return EtudiantBoursier(
+            ligne["matricule"], ligne["nom"], ligne["filiere"], bourse
+        )
+    return Etudiant(ligne["matricule"], ligne["nom"], ligne["filiere"])
 
 
-def enregistrer_notes(chemin: Path, registre: Registre) -> None:
-    """Écrit toutes les notes du registre dans un fichier CSV."""
-    with chemin.open("w", encoding="utf-8", newline="") as fichier:
-        redacteur = csv.writer(fichier, delimiter=SEPARATEUR)
-        redacteur.writerow(["matricule", "module", "note"])
-        for etudiant in registre.etudiants:
-            for inscription in etudiant.inscriptions:
-                if inscription.note is not None:
-                    redacteur.writerow(
-                        [etudiant.matricule, inscription.module.nom, inscription.note]
-                    )
+class StockageCSV(Stockage):
+    """Conserve les données de la scolarité dans quatre fichiers CSV d'un dossier."""
+
+    def __init__(self, dossier: Path) -> None:
+        self.dossier = dossier
+
+    def charger(self) -> tuple[Registre, list[str]]:
+        """Construit le registre à partir des fichiers CSV.
+
+        Une ligne fautive est ignorée et signalée ; elle n'arrête pas le chargement.
+        """
+        registre = Registre()
+        anomalies: list[str] = []
+        for _, ligne in lire_lignes(self.dossier / "modules.csv"):
+            registre.ajouter_module(Module(ligne["nom"], int(ligne["coefficient"])))
+        for _, ligne in lire_lignes(self.dossier / "etudiants.csv"):
+            registre.ajouter_etudiant(creer_etudiant(ligne))
+        for numero, ligne in lire_lignes(self.dossier / "inscriptions.csv"):
+            try:
+                registre.inscrire(ligne["matricule"], ligne["module"])
+            except ScolariteError as erreur:
+                anomalies.append(f"inscriptions.csv, ligne {numero} : {erreur}")
+        for numero, ligne in lire_lignes(self.dossier / "notes.csv"):
+            try:
+                if None in ligne.values():
+                    raise ValueError("ligne incomplète")
+                note = lire_note(ligne["note"])
+                registre.enregistrer_note(ligne["matricule"], ligne["module"], note)
+            except (ValueError, ScolariteError) as erreur:
+                anomalies.append(f"notes.csv, ligne {numero} : {erreur}")
+        return registre, anomalies
+
+    def enregistrer_notes(self, registre: Registre) -> None:
+        """Écrit toutes les notes du registre dans un fichier CSV."""
+        chemin = self.dossier / "notes.csv"
+        with chemin.open("w", encoding="utf-8", newline="") as fichier:
+            redacteur = csv.writer(fichier, delimiter=SEPARATEUR)
+            redacteur.writerow(["matricule", "module", "note"])
+            for etudiant in registre.etudiants:
+                for inscription in etudiant.inscriptions:
+                    if inscription.note is not None:
+                        redacteur.writerow(
+                            [
+                                etudiant.matricule,
+                                inscription.module.nom,
+                                inscription.note,
+                            ]
+                        )
 
 
 def exporter_releve(dossier: Path, etudiant: Etudiant) -> Path:

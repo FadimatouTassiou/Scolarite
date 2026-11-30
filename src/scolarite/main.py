@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from scolarite.affichage import (
+    afficher_bilan,
     afficher_classement,
     afficher_controle,
     afficher_entete,
@@ -11,29 +12,30 @@ from scolarite.affichage import (
     afficher_releve,
 )
 from scolarite.erreurs import ScolariteError
-from scolarite.fichiers import charger_registre, enregistrer_notes, exporter_releve
+from scolarite.fichiers import StockageCSV, exporter_releve
 from scolarite.registre import Registre
 from scolarite.saisie import saisir_reel
+from scolarite.stockage import Stockage
 
 DOSSIER_DONNEES = Path("donnees")
 DOSSIER_SORTIES = Path("sorties")
-FICHIER_NOTES = DOSSIER_DONNEES / "notes.csv"
 
 
-def saisir_et_enregistrer_note(registre: Registre) -> None:
+def saisir_et_enregistrer_note(registre: Registre, stockage: Stockage) -> None:
     """Demande un matricule, un module et une note, puis enregistre la note."""
     etudiant = registre.chercher_etudiant(input("Matricule : ").strip().upper())
     nom_module = input("Module : ").strip()
     note = saisir_reel("Note : ")
     registre.enregistrer_note(etudiant.matricule, nom_module, note)
-    enregistrer_notes(FICHIER_NOTES, registre)
+    stockage.enregistrer_notes(registre)
     print(f"Note enregistrée : {note:.2f} en {nom_module} pour {etudiant.nom}.")
 
 
 def main() -> None:
     """Charge les données, affiche le menu et exécute les choix de l'utilisateur."""
+    stockage = StockageCSV(DOSSIER_DONNEES)
     try:
-        registre, anomalies = charger_registre(DOSSIER_DONNEES)
+        registre, anomalies = stockage.charger()
     except FileNotFoundError as erreur:
         print(f"Fichier de données introuvable : {erreur.filename}")
         print("Lancez l'application depuis le dossier du projet.")
@@ -54,6 +56,7 @@ def main() -> None:
         print("4. Contrôle des inscriptions")
         print("5. Enregistrer une note")
         print("6. Exporter un relevé en JSON")
+        print("7. Bilan financier et décisions")
         print("0. Quitter")
 
         try:
@@ -69,17 +72,19 @@ def main() -> None:
                 case "4":
                     afficher_controle(registre)
                 case "5":
-                    saisir_et_enregistrer_note(registre)
+                    saisir_et_enregistrer_note(registre, stockage)
                 case "6":
                     matricule = input("Matricule : ").strip().upper()
                     etudiant = registre.chercher_etudiant(matricule)
                     chemin = exporter_releve(DOSSIER_SORTIES, etudiant)
                     print(f"Relevé écrit dans {chemin}")
+                case "7":
+                    afficher_bilan(registre)
                 case "0":
                     print("Fin du programme. Jazakoumoullahou Khayran !")
                     break
                 case _:
-                    print("Choix invalide : tapez un chiffre de 0 à 6.")
+                    print("Choix invalide : tapez un chiffre de 0 à 7.")
         except ScolariteError as erreur:
             print(f"Opération refusée : {erreur}")
         except KeyboardInterrupt:
