@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from scolarite!")
+"""Gestion des inscriptions et des résultats de l'UIN."""
