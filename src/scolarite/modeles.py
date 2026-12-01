@@ -157,9 +157,7 @@ class Etudiant:
 class EtudiantBoursier(Etudiant):
     """Un étudiant dont une bourse prend en charge tout ou partie des frais."""
 
-    def __init__(
-        self, matricule: str, nom: str, filiere: str, bourse: Bourse
-    ) -> None:
+    def __init__(self, matricule: str, nom: str, filiere: str, bourse: Bourse) -> None:
         super().__init__(matricule, nom, filiere)
         self.bourse = bourse
 

@@ -59,9 +59,7 @@ class Registre:
         etudiant = self.chercher_etudiant(matricule)
         etudiant.inscrire(self.chercher_module(nom_module))
 
-    def enregistrer_note(
-        self, matricule: str, nom_module: str, note: float
-    ) -> None:
+    def enregistrer_note(self, matricule: str, nom_module: str, note: float) -> None:
         """Enregistre la note d'un étudiant dans un module où il est inscrit."""
         etudiant = self.chercher_etudiant(matricule)
         self.chercher_module(nom_module)

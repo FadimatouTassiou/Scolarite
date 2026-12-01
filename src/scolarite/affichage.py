@@ -34,8 +34,7 @@ def afficher_releve(etudiant: Etudiant) -> None:
         module = inscription.module
         note = "-" if inscription.note is None else f"{inscription.note:.2f}"
         print(
-            f"{module.nom:<30}{module.coefficient:>6}{note:>8}  "
-            f"{inscription.decision}"
+            f"{module.nom:<30}{module.coefficient:>6}{note:>8}  {inscription.decision}"
         )
     print("-" * LARGEUR)
     moyenne = etudiant.moyenne_generale
