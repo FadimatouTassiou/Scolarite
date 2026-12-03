@@ -118,4 +118,3 @@ def test_un_boursier_est_un_etudiant() -> None:
 def test_un_taux_de_bourse_incorrect_est_refuse(taux: int) -> None:
     with pytest.raises(ValueError, match="Taux"):
         Bourse("ANAB", taux)
-

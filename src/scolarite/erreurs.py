@@ -27,3 +27,7 @@ class InscriptionExistanteError(ScolariteError):
 
 class NoteInvalideError(ScolariteError):
     """La note n'est pas comprise entre la note minimale et la note maximale."""
+
+
+class StockageError(ScolariteError, FileNotFoundError):
+   """Les données ne peuvent pas être lues ou écrites : fichier absent, base injoignable."""
