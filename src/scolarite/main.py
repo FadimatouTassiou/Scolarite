@@ -16,6 +16,13 @@ from scolarite.fabrique import creer_stockage
 from scolarite.fichiers import exporter_releve
 from scolarite.registre import Registre
 from scolarite.saisie import saisir_reel
+from scolarite.statistiques import (
+    calculer_statistiques_filieres,
+    calculer_statistiques_modules,
+    generer_graphique_filieres,
+    generer_graphique_moyennes_modules,
+    registre_vers_dataframe,
+)
 from scolarite.stockage import Stockage
 
 DOSSIER_SORTIES = Path("sorties")
@@ -56,8 +63,8 @@ def main() -> None:
         print("4. Bilan des résultats et des frais")
         print("5. Saisir une note")
         print("6. Exporter le relevé en JSON")
+        print("7. Rapports et graphiques statistiques")
         print("0. Quitter")
-
         choix = input("Votre choix : ").strip()
         try:
             match choix:
@@ -80,6 +87,22 @@ def main() -> None:
                     )
                     chemin = exporter_releve(DOSSIER_SORTIES, etudiant)
                     print(f"Relevé écrit dans {chemin}")
+                case "7":
+                    df = registre_vers_dataframe(registre)
+                    print("\n=== Statistiques par module ===")
+                    print(calculer_statistiques_modules(df))
+                    print("\n=== Statistiques par filière ===")
+                    print(calculer_statistiques_filieres(df))
+
+                    generer_graphique_moyennes_modules(
+                        df, DOSSIER_SORTIES / "moyennes_modules.png"
+                    )
+                    generer_graphique_filieres(
+                        df, DOSSIER_SORTIES / "effectifs_filieres.png"
+                    )
+                    print(
+                        f"\nGraphiques générés dans le dossier '{DOSSIER_SORTIES}/' !"
+                    )
                 case "0":
                     print("Fin du programme. Jazakoumoullahou Khayran !")
                     break

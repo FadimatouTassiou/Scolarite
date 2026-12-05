@@ -29,16 +29,10 @@ def lire_lignes(chemin: Path) -> list[tuple[int, dict[str, str]]]:
             return [(lecteur.line_num, ligne) for ligne in lecteur]
 
     except FileNotFoundError as erreur:
-        raise StockageError(
-            f"Fichier de données introuvable : {chemin}"
-        ) from erreur
+        raise StockageError(f"Fichier de données introuvable : {chemin}") from erreur
 
 
-def ecrire_lignes(
-    chemin: Path,
-    titres: list[str],
-    lignes: list[list[object]]
-) -> None:
+def ecrire_lignes(chemin: Path, titres: list[str], lignes: list[list[object]]) -> None:
     """Écrit un fichier CSV : la ligne de titres, puis les lignes de données."""
     with chemin.open("w", encoding="utf-8", newline="") as fichier:
         redacteur = csv.writer(fichier, delimiter=SEPARATEUR)
@@ -48,31 +42,15 @@ def ecrire_lignes(
 
 def creer_etudiant(ligne: dict[str, str]) -> Etudiant:
     """Crée un étudiant, boursier ou non, à partir d'une ligne du fichier."""
-    mat = (
-        ligne.get("matricule")
-        or ligne.get("num_etu")
-        or ""
-    ).strip()
+    mat = (ligne.get("matricule") or ligne.get("num_etu") or "").strip()
 
-    nom = (
-        ligne.get("nom")
-        or ligne.get("nom_etu")
-        or ""
-    ).strip()
+    nom = (ligne.get("nom") or ligne.get("nom_etu") or "").strip()
 
     filiere = (ligne.get("filiere") or "").strip()
 
-    org = (
-        ligne.get("organisme")
-        or ligne.get("organisme_bourse")
-        or ""
-    ).strip()
+    org = (ligne.get("organisme") or ligne.get("organisme_bourse") or "").strip()
 
-    taux_str = (
-        ligne.get("taux")
-        or ligne.get("taux_bourse")
-        or ""
-    ).strip()
+    taux_str = (ligne.get("taux") or ligne.get("taux_bourse") or "").strip()
 
     if org and taux_str:
         bourse = Bourse(org, int(taux_str))
@@ -94,17 +72,9 @@ class StockageCSV(Stockage):
 
         # 1. Modules
         for _, ligne in lire_lignes(self.dossier / "modules.csv"):
-            nom = (
-                ligne.get("nom")
-                or ligne.get("intitule_ue")
-                or ""
-            ).strip()
+            nom = (ligne.get("nom") or ligne.get("intitule_ue") or "").strip()
 
-            coef = (
-                ligne.get("coefficient")
-                or ligne.get("credit_ue")
-                or ""
-            ).strip()
+            coef = (ligne.get("coefficient") or ligne.get("credit_ue") or "").strip()
 
             if nom and coef:
                 registre.ajouter_module(Module(nom, int(coef)))
@@ -119,25 +89,17 @@ class StockageCSV(Stockage):
         if fichier_inscr.exists():
             for numero, ligne in lire_lignes(fichier_inscr):
                 try:
-                    mat = (
-                        ligne.get("matricule")
-                        or ligne.get("num_etu")
-                        or ""
-                    ).strip()
+                    mat = (ligne.get("matricule") or ligne.get("num_etu") or "").strip()
 
                     mod = (
-                        ligne.get("module")
-                        or ligne.get("intitule_ue")
-                        or ""
+                        ligne.get("module") or ligne.get("intitule_ue") or ""
                     ).strip()
 
                     if mat and mod:
                         registre.inscrire(mat, mod)
 
                 except ScolariteError as erreur:
-                    anomalies.append(
-                        f"inscriptions.csv, ligne {numero} : {erreur}"
-                    )
+                    anomalies.append(f"inscriptions.csv, ligne {numero} : {erreur}")
 
         # 4. Notes / Évaluations
         fichier_notes = self.dossier / "notes.csv"
@@ -150,17 +112,9 @@ class StockageCSV(Stockage):
                 if None in ligne.values():
                     raise ValueError("ligne incomplète")
 
-                mat = (
-                    ligne.get("matricule")
-                    or ligne.get("num_etu")
-                    or ""
-                ).strip()
+                mat = (ligne.get("matricule") or ligne.get("num_etu") or "").strip()
 
-                mod = (
-                    ligne.get("module")
-                    or ligne.get("intitule_ue")
-                    or ""
-                ).strip()
+                mod = (ligne.get("module") or ligne.get("intitule_ue") or "").strip()
 
                 val_note = (ligne.get("note") or "").strip()
 
@@ -176,9 +130,7 @@ class StockageCSV(Stockage):
                         registre.enregistrer_note(mat, mod, note)
 
             except (ValueError, ScolariteError) as erreur:
-                anomalies.append(
-                    f"notes.csv, ligne {numero} : {erreur}"
-                )
+                anomalies.append(f"notes.csv, ligne {numero} : {erreur}")
 
         return registre, anomalies
 
@@ -189,10 +141,7 @@ class StockageCSV(Stockage):
         ecrire_lignes(
             self.dossier / "modules.csv",
             ["nom", "coefficient"],
-            [
-                [module.nom, module.coefficient]
-                for module in registre.modules
-            ],
+            [[module.nom, module.coefficient] for module in registre.modules],
         )
 
         etudiants: list[list[object]] = []
@@ -216,9 +165,7 @@ class StockageCSV(Stockage):
             etudiants.append(ligne)
 
             for inscription in etudiant.inscriptions:
-                inscriptions.append(
-                    [etudiant.matricule, inscription.module.nom]
-                )
+                inscriptions.append([etudiant.matricule, inscription.module.nom])
 
         titres = ["matricule", "nom", "filiere", "organisme", "taux"]
 
@@ -237,10 +184,7 @@ class StockageCSV(Stockage):
         self._ecrire_notes(registre)
 
     def enregistrer_note(
-        self,
-        registre: Registre,
-        matricule: str,
-        nom_module: str
+        self, registre: Registre, matricule: str, nom_module: str
     ) -> None:
         """Récrit le fichier notes.csv en entier."""
         self._ecrire_notes(registre)
@@ -282,9 +226,7 @@ def exporter_releve(dossier: Path, etudiant: Etudiant) -> Path:
             for inscription in etudiant.inscriptions
             if inscription.note is not None
         },
-        "moyenne_generale": (
-            round(moyenne, 2) if moyenne is not None else None
-        ),
+        "moyenne_generale": (round(moyenne, 2) if moyenne is not None else None),
         "mention": etudiant.mention,
         "decision": etudiant.decision,
         "frais_de_scolarite": etudiant.calculer_frais(),

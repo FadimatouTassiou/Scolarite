@@ -30,4 +30,4 @@ class NoteInvalideError(ScolariteError):
 
 
 class StockageError(ScolariteError, FileNotFoundError):
-   """Les données ne peuvent pas être lues ou écrites : fichier absent, base injoignable."""
+    """Les données ne peuvent pas être lues ou écrites : fichier absent, base injoignable."""
